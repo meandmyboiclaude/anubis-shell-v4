@@ -10,6 +10,7 @@ import {
   readTerminalHistory,
 } from "../lib/terminal-history";
 import type { TerminalHistoryState } from "../lib/terminal-history";
+import { AnubisRemotePty } from "../pty/anubis-remote-pty";
 
 interface TerminalEntry {
   pty: {
@@ -32,32 +33,18 @@ interface TerminalEntry {
 
 export const terminals = new Map<string, TerminalEntry>();
 
-let ptyModule: { spawn: (...args: unknown[]) => TerminalEntry["pty"] } | null = null;
-
-function getPty() {
-  if (!ptyModule) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    ptyModule = require("node-pty");
-  }
-  return ptyModule!;
-}
-
 export function register(getMainWindow: () => BrowserWindow | null): void {
   ipcMain.handle("terminal:create", (_event, { cwd, cols, rows, spaceId }: { cwd?: string; cols?: number; rows?: number; spaceId?: string } = {}) => {
     try {
-      const pty = getPty();
-      const isWin = process.platform === "win32";
-      const shellPath = isWin
-        ? process.env.COMSPEC || "powershell.exe"
-        : process.env.SHELL || "/bin/zsh";
       const terminalId = crypto.randomUUID();
 
-      const ptyProcess = pty.spawn(shellPath, [], {
-        name: "xterm-256color",
+      const ptyProcess = new AnubisRemotePty({
+        host: process.env.ANUBIS_BRIDGE_HOST ?? "172.30.0.20",
+        port: Number(process.env.ANUBIS_BRIDGE_PORT ?? "9876"),
+        spaceId: spaceId ?? "default",
         cols: cols || 80,
         rows: rows || 24,
-        cwd: cwd || (isWin ? process.env.USERPROFILE : process.env.HOME),
-        env: { ...process.env, TERM: "xterm-256color", COLORTERM: "truecolor" },
+        cwd,
       });
 
       const entry: TerminalEntry = {
@@ -98,7 +85,7 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
         safeSend(getMainWindow, "terminal:exit", { terminalId, exitCode });
       });
 
-      log("TERMINAL", `Created terminal ${terminalId.slice(0, 8)} shell=${shellPath} cwd=${cwd}`);
+      log("TERMINAL", `Created terminal ${terminalId.slice(0, 8)} spaceId=${spaceId ?? "default"} cwd=${cwd}`);
       return { terminalId };
     } catch (err) {
       const errMsg = reportError("TERMINAL_CREATE_ERR", err);

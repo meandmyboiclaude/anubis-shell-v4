@@ -44,7 +44,6 @@
     "konva": "^10.2.0",
     "mermaid": "^11.13.0",
     "motion": "^12.34.3",
-    "node-pty": "^1.1.0",
     "posthog-js": "^1.360.0",
     "posthog-node": "^4.3.1",
     "react-konva": "^19.2.3",
