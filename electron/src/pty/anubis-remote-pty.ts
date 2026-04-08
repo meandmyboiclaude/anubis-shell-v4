@@ -132,7 +132,7 @@ export class AnubisRemotePty {
     this.socket.write(encodeFrame(hello));
   }
 
-  private handleRawData(chunk: Buffer): void {
+  private handleRawData(chunk: Buffer | string): void {
     const frames = this.parser.push(chunk);
     for (const frame of frames) {
       this.handleFrame(frame);
