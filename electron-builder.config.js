@@ -110,6 +110,14 @@ module.exports = {
   nodeGypRebuild: false,
   includePdb: false,
 
+  // Electron ships pak locale files for ~50 languages by default
+  // (50-150 MB of .pak files). Harnss's UI is English-only with
+  // some Dutch copy, so we ship en-US + nl and rely on Electron's
+  // automatic en-US fallback for every other locale the user's
+  // system might request. No user-visible impact; significant size
+  // reduction in the packaged NSIS installer.
+  electronLanguages: ["en-US", "nl"],
+
   afterPack: afterPackHook,
 
   // --- macOS ---
