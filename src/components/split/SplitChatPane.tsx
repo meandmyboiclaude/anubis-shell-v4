@@ -241,64 +241,70 @@ function SplitChatPaneInner({
               onClosePane={onClosePane}
             />
           </div>
-          <ChatView
-            spaceId={spaceId}
-            messages={paneState.messages}
-            isProcessing={paneState.isProcessing}
-            showThinking={showThinking}
-            extraBottomPadding={!!paneState.pendingPermission}
-            sessionId={sessionId}
-            onRevert={onRevert}
-            onFullRevert={onFullRevert}
-            onTopScrollProgress={onTopScrollProgress}
-          />
+          {/* Anubis Shell v4: chat UI disabled (split-pane site). See Plan B Task 5
+              and AppLayout.tsx for rationale. Flip `false` to re-enable. */}
+          {false && (
+            <ChatView
+              spaceId={spaceId}
+              messages={paneState.messages}
+              isProcessing={paneState.isProcessing}
+              showThinking={showThinking}
+              extraBottomPadding={!!paneState.pendingPermission}
+              sessionId={sessionId}
+              onRevert={onRevert}
+              onFullRevert={onFullRevert}
+              onTopScrollProgress={onTopScrollProgress}
+            />
+          )}
           <div
             className={`pointer-events-none absolute inset-x-0 bottom-0 z-[5] transition-opacity duration-200 ${isIsland ? "h-24" : "h-28"}`}
             style={{ opacity: chatFadeStrength, background: bottomFadeBackground }}
           />
           <div data-chat-composer className="pointer-events-none absolute inset-x-0 bottom-0 z-10">
-            <BottomComposer
-              pendingPermission={paneState.pendingPermission}
-              onRespondPermission={paneState.engine.respondPermission}
-              onSend={paneController.handlePaneSend}
-              onClear={paneController.handlePaneClear}
-              onStop={paneController.handlePaneStop}
-              isProcessing={paneState.isProcessing}
-              queuedCount={isActiveSessionPane ? queuedCount : 0}
-              model={paneController.paneModel}
-              claudeEffort={paneController.paneClaudeEffort}
-              planMode={paneController.panePlanMode}
-              permissionMode={paneController.panePermissionMode}
-              onModelChange={paneController.handlePaneModelChange}
-              onClaudeModelEffortChange={paneController.handlePaneClaudeModelEffortChange}
-              onPlanModeChange={paneController.handlePanePlanModeChange}
-              onPermissionModeChange={paneController.handlePanePermissionModeChange}
-              projectPath={projectPath}
-              contextUsage={paneState.contextUsage}
-              isCompacting={paneState.isCompacting}
-              onCompact={paneState.engine.compact}
-              agents={agents}
-              selectedAgent={paneController.selectedPaneAgent}
-              onAgentChange={paneController.handlePaneAgentChange}
-              slashCommands={paneController.paneSlashCommands}
-              acpConfigOptions={paneController.paneAcpConfigOptions}
-              acpConfigOptionsLoading={paneController.paneAcpConfigOptionsLoading}
-              onACPConfigChange={paneController.handlePaneAcpConfigChange}
-              acpPermissionBehavior={acpPermissionBehavior}
-              onAcpPermissionBehaviorChange={onAcpPermissionBehaviorChange}
-              supportedModels={paneController.paneSupportedModels}
-              codexModelsLoadingMessage={paneController.paneCodexModelsLoadingMessage}
-              codexEffort={paneController.paneCodexEffort}
-              onCodexEffortChange={paneController.handlePaneCodexEffortChange}
-              codexModelData={codexModelData}
-              grabbedElements={isActiveSessionPane ? grabbedElements : []}
-              onRemoveGrabbedElement={onRemoveGrabbedElement}
-              lockedEngine={isActiveSessionPane ? lockedEngine : (paneController.paneEngine ?? null)}
-              lockedAgentId={isActiveSessionPane ? lockedAgentId : (session?.agentId ?? null)}
-              selectedWorktreePath={selectedWorktreePath}
-              onSelectWorktree={isActiveSessionPane ? onSelectWorktree : undefined}
-              isEmptySession={paneState.messages.length === 0}
-            />
+            {false && (
+              <BottomComposer
+                pendingPermission={paneState.pendingPermission}
+                onRespondPermission={paneState.engine.respondPermission}
+                onSend={paneController.handlePaneSend}
+                onClear={paneController.handlePaneClear}
+                onStop={paneController.handlePaneStop}
+                isProcessing={paneState.isProcessing}
+                queuedCount={isActiveSessionPane ? queuedCount : 0}
+                model={paneController.paneModel}
+                claudeEffort={paneController.paneClaudeEffort}
+                planMode={paneController.panePlanMode}
+                permissionMode={paneController.panePermissionMode}
+                onModelChange={paneController.handlePaneModelChange}
+                onClaudeModelEffortChange={paneController.handlePaneClaudeModelEffortChange}
+                onPlanModeChange={paneController.handlePanePlanModeChange}
+                onPermissionModeChange={paneController.handlePanePermissionModeChange}
+                projectPath={projectPath}
+                contextUsage={paneState.contextUsage}
+                isCompacting={paneState.isCompacting}
+                onCompact={paneState.engine.compact}
+                agents={agents}
+                selectedAgent={paneController.selectedPaneAgent}
+                onAgentChange={paneController.handlePaneAgentChange}
+                slashCommands={paneController.paneSlashCommands}
+                acpConfigOptions={paneController.paneAcpConfigOptions}
+                acpConfigOptionsLoading={paneController.paneAcpConfigOptionsLoading}
+                onACPConfigChange={paneController.handlePaneAcpConfigChange}
+                acpPermissionBehavior={acpPermissionBehavior}
+                onAcpPermissionBehaviorChange={onAcpPermissionBehaviorChange}
+                supportedModels={paneController.paneSupportedModels}
+                codexModelsLoadingMessage={paneController.paneCodexModelsLoadingMessage}
+                codexEffort={paneController.paneCodexEffort}
+                onCodexEffortChange={paneController.handlePaneCodexEffortChange}
+                codexModelData={codexModelData}
+                grabbedElements={isActiveSessionPane ? grabbedElements : []}
+                onRemoveGrabbedElement={onRemoveGrabbedElement}
+                lockedEngine={isActiveSessionPane ? lockedEngine : (paneController.paneEngine ?? null)}
+                lockedAgentId={isActiveSessionPane ? lockedAgentId : (session?.agentId ?? null)}
+                selectedWorktreePath={selectedWorktreePath}
+                onSelectWorktree={isActiveSessionPane ? onSelectWorktree : undefined}
+                isEmptySession={paneState.messages.length === 0}
+              />
+            )}
           </div>
         </div>
         {activeContextualTool === "tasks" && (

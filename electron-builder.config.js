@@ -95,7 +95,16 @@ module.exports = {
     "node_modules/@anthropic-ai/claude-agent-sdk/manifest*.json",
   ],
 
-  npmRebuild: true,
+  // Disabled 2026-04-09 for Phase 4.0b: with node-pty removed we have no
+  // native modules to rebuild on any platform. Keeping npmRebuild: true
+  // was causing electron-builder's @electron/rebuild step to try compiling
+  // electron-liquid-glass (macOS-only, includes Objective-C++ via
+  // `objc/runtime.h`) on Windows cross-compile, failing with MSBuild
+  // error C1083. The root-level postinstall script already uses
+  // `--ignore electron-liquid-glass` but that flag doesn't match
+  // pnpm's URL-installed package path (`electron-liquid-glass@https_...`),
+  // so it got hit here again. False is correct: nothing left to rebuild.
+  npmRebuild: false,
   nodeGypRebuild: false,
   includePdb: false,
 
