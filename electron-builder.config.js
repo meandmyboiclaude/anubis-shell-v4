@@ -87,8 +87,10 @@ module.exports = {
   // --- ASAR packing ---
   asar: true,
   asarUnpack: [
-    "node_modules/node-pty/**",
-    "node_modules/electron-liquid-glass/**",
+    // node-pty was removed in Plan B's TCP rewire (91e9be0)
+    // electron-liquid-glass is now an optional darwin-only dep and
+    // will only be present inside .app bundles, where electron-builder's
+    // default .node file handling already unpacks it.
     "node_modules/@anthropic-ai/claude-agent-sdk/cli.js",
     "node_modules/@anthropic-ai/claude-agent-sdk/*.wasm",
     "node_modules/@anthropic-ai/claude-agent-sdk/vendor/**",
