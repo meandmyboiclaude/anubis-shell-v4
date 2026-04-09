@@ -51,13 +51,6 @@ interface IpcResult {
 type CodexImageInput = { type: "image"; url: string } | { type: "localImage"; path: string };
 
 declare global {
-  /** Result of the GitHub pre-release check for the running version. */
-  interface PreReleaseInfo {
-    isPreRelease: boolean;
-    version: string;
-    releaseUrl: string | null;
-  }
-
   interface Window {
     claude: {
       getGlassSupported: () => Promise<boolean>;
@@ -409,10 +402,6 @@ declare global {
         getTransitions: (params: JiraGetTransitionsParams) => Promise<JiraTransition[] | { error: string }>;
         transitionIssue: (params: JiraTransitionIssueParams) => Promise<IpcResult>;
       };
-      analytics: {
-        /** Fire-and-forget analytics event via the main process PostHog client. */
-        capture: (event: string, properties?: Record<string, unknown>) => void;
-      };
       speech: {
         /** Triggers macOS native dictation (Cocoa startDictation: selector). Returns { ok: false } on non-macOS. */
         startNativeDictation: () => Promise<{ ok: boolean; reason?: string }>;
@@ -420,18 +409,6 @@ declare global {
         getPlatform: () => Promise<string>;
         /** Requests microphone permission (macOS system dialog). Returns { granted } on all platforms. */
         requestMicPermission: () => Promise<{ granted: boolean }>;
-      };
-      updater: {
-        onUpdateAvailable: (cb: (info: { version: string; releaseNotes?: string }) => void) => () => void;
-        onDownloadProgress: (cb: (progress: { percent: number; bytesPerSecond: number; total: number; transferred: number }) => void) => () => void;
-        onUpdateDownloaded: (cb: (info: { version: string }) => void) => () => void;
-        onInstallError: (cb: (error: { message: string }) => void) => () => void;
-        download: () => Promise<unknown>;
-        install: () => Promise<void>;
-        check: () => Promise<unknown>;
-        currentVersion: () => Promise<string>;
-        isPreRelease: () => Promise<PreReleaseInfo>;
-        onPreReleaseStatus: (cb: (info: PreReleaseInfo) => void) => () => void;
       };
     };
   }

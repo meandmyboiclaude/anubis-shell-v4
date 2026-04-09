@@ -182,12 +182,10 @@ module.exports = {
   },
 
   // --- Auto-update ---
-  publish: {
-    provider: "github",
-    owner: "OpenSource03",
-    repo: "harnss",
-    releaseType: "release",
-  },
+  // Phase 4.1 privacy strip: publish block removed. Without a publish
+  // provider electron-builder produces artifacts locally and never
+  // probes GitHub Releases (or anything else) for updates.
+  publish: null,
 
   afterSign: "scripts/notarize.js",
 };

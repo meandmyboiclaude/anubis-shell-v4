@@ -373,49 +373,9 @@ contextBridge.exposeInMainWorld("claude", {
     transitionIssue: (params: { instanceUrl: string; issueKey: string; transitionId: string }) =>
       ipcRenderer.invoke("jira:transition-issue", params),
   },
-  analytics: {
-    capture: (event: string, properties?: Record<string, unknown>) =>
-      ipcRenderer.send("analytics:capture", event, properties),
-  },
   speech: {
     startNativeDictation: () => ipcRenderer.invoke("speech:start-native-dictation"),
     getPlatform: () => ipcRenderer.invoke("speech:get-platform"),
     requestMicPermission: () => ipcRenderer.invoke("speech:request-mic-permission"),
-  },
-  updater: {
-    onUpdateAvailable: (cb: (info: unknown) => void) => {
-      const listener = (_event: IpcRendererEvent, info: unknown) => cb(info);
-      ipcRenderer.on("updater:update-available", listener);
-      return () => ipcRenderer.removeListener("updater:update-available", listener);
-    },
-    onDownloadProgress: (cb: (progress: unknown) => void) => {
-      const listener = (_event: IpcRendererEvent, progress: unknown) => cb(progress);
-      ipcRenderer.on("updater:download-progress", listener);
-      return () => ipcRenderer.removeListener("updater:download-progress", listener);
-    },
-    onUpdateDownloaded: (cb: (info: unknown) => void) => {
-      const listener = (_event: IpcRendererEvent, info: unknown) => cb(info);
-      ipcRenderer.on("updater:update-downloaded", listener);
-      return () => ipcRenderer.removeListener("updater:update-downloaded", listener);
-    },
-    onInstallError: (cb: (error: { message: string }) => void) => {
-      const listener = (_event: IpcRendererEvent, error: { message: string }) => cb(error);
-      ipcRenderer.on("updater:install-error", listener);
-      return () => ipcRenderer.removeListener("updater:install-error", listener);
-    },
-    download: () => ipcRenderer.invoke("updater:download"),
-    install: () => ipcRenderer.invoke("updater:install"),
-    check: () => ipcRenderer.invoke("updater:check"),
-    currentVersion: () => ipcRenderer.invoke("updater:current-version") as Promise<string>,
-    isPreRelease: () => ipcRenderer.invoke("updater:is-prerelease") as Promise<{
-      isPreRelease: boolean;
-      version: string;
-      releaseUrl: string | null;
-    }>,
-    onPreReleaseStatus: (cb: (info: unknown) => void) => {
-      const listener = (_event: IpcRendererEvent, info: unknown) => cb(info);
-      ipcRenderer.on("updater:prerelease-status", listener);
-      return () => ipcRenderer.removeListener("updater:prerelease-status", listener);
-    },
   },
 });

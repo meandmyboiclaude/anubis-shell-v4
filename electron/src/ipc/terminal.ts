@@ -2,7 +2,6 @@ import { BrowserWindow, ipcMain } from "electron";
 import crypto from "crypto";
 import { log } from "../lib/logger";
 import { safeSend } from "../lib/safe-send";
-import { captureEvent } from "../lib/posthog";
 import { reportError } from "../lib/error-utils";
 import {
   appendTerminalHistory,
@@ -68,7 +67,6 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
       // reconcile this with `claude-sessions.ts`'s separate session ID
       // so chat and terminal panes can share one CC process.
       sessionRegistry.register(terminalId, ptyProcess);
-      void captureEvent("terminal_created");
 
       ptyProcess.onData((data: string) => {
         if (entry.destroyed) return;

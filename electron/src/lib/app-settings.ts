@@ -3,7 +3,7 @@
  *
  * Unlike useSettings (renderer localStorage), this store is readable at
  * startup before any BrowserWindow exists. Use it for settings that the
- * main process needs synchronously (e.g. autoUpdater.allowPrerelease).
+ * main process needs synchronously at startup.
  *
  * File location: {userData}/openacpui-data/settings.json (kept as openacpui-data for backward compat)
  */
@@ -24,7 +24,6 @@ const NOTIFICATION_DEFAULTS: NotificationSettings = {
 };
 
 const DEFAULTS: AppSettings = {
-  allowPrereleaseUpdates: false,
   defaultChatLimit: 10,
   preferredEditor: "auto",
   voiceDictation: "native",
@@ -37,7 +36,6 @@ const DEFAULTS: AppSettings = {
   showDevFillInChatTitleBar: false,
   showJiraBoard: false,
   macBackgroundEffect: "liquid-glass",
-  analyticsEnabled: true,
 };
 
 // ── Internal state ──

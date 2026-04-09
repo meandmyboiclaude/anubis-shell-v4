@@ -33,8 +33,6 @@ export interface NotificationSettings {
 
 /** Main-process app settings (persisted to JSON file in data dir). */
 export interface AppSettings {
-  /** Include pre-release versions when checking for updates */
-  allowPrereleaseUpdates: boolean;
   /** Number of recent chats to show per project in the sidebar (default: 10) */
   defaultChatLimit: number;
   /** Preferred code editor for "Open in Editor" actions (default: "auto") */
@@ -59,10 +57,4 @@ export interface AppSettings {
   showJiraBoard: boolean;
   /** Preferred native macOS background material when window transparency is enabled */
   macBackgroundEffect: MacBackgroundEffect;
-  /** Enable anonymous analytics to help improve the app (default: true) */
-  analyticsEnabled: boolean;
-  /** Anonymous user ID for analytics (auto-generated) */
-  analyticsUserId?: string;
-  /** Last date (YYYY-MM-DD) when daily_active_user was sent */
-  analyticsLastDailyActiveDate?: string;
 }

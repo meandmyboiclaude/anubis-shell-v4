@@ -1,4 +1,4 @@
-import { memo, useState, useEffect } from "react";
+import { memo, useState } from "react";
 import { ExternalLink, Github, Scale, Heart } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SettingsHeader } from "@/components/settings/shared";
@@ -63,12 +63,13 @@ function AboutLink({
 
 // ── Component ──
 
-export const AboutSettings = memo(function AboutSettings() {
-  const [version, setVersion] = useState<string>("");
+// Version string injected from package.json at build time. Previously fetched
+// via the now-removed electron-updater IPC bridge (Phase 4.1 privacy strip).
+import pkg from "../../../package.json";
+const APP_VERSION: string = pkg.version;
 
-  useEffect(() => {
-    window.claude.updater.currentVersion().then(setVersion);
-  }, []);
+export const AboutSettings = memo(function AboutSettings() {
+  const [version] = useState<string>(APP_VERSION);
 
   return (
     <div className="flex h-full flex-col">

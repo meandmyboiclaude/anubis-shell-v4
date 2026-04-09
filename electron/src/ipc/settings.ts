@@ -25,7 +25,7 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
   ipcMain.handle("settings:set", (_event, patch: Partial<AppSettings>) => {
     try {
       const next = setAppSettings(patch);
-      // Notify in-process listeners (e.g. autoUpdater)
+      // Notify in-process listeners
       for (const cb of listeners) cb(next);
       // Notify renderer so reactive subscribers update without polling
       safeSend(getMainWindow, "settings:changed", next);

@@ -7,7 +7,6 @@ import { promises as fsPromises } from "fs";
 import { log } from "../lib/logger";
 import { ALWAYS_SKIP } from "../lib/git-exec";
 import { getAppSetting } from "../lib/app-settings";
-import { captureEvent } from "../lib/posthog";
 import { reportError } from "../lib/error-utils";
 import { safeSend } from "../lib/safe-send";
 
@@ -587,7 +586,6 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
     for (const editor of ordered) {
       try {
         const result = await tryEditor(editor);
-        void captureEvent("file_opened_in_editor", { editor });
         return result;
       } catch {
         // Editor not found, try next
@@ -597,7 +595,6 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
     // Fallback: OS default
     try {
       await shell.openPath(filePath);
-      void captureEvent("file_opened_in_editor", { editor: "default" });
       return { ok: true, editor: "default" };
     } catch (err) {
       const errMsg = reportError("FILE:OPEN_EDITOR_ERR", err, { filePath });

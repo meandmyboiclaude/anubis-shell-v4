@@ -1,6 +1,5 @@
 import { memo, useState, useCallback, useEffect } from "react";
-import { Download, MessageSquare, Code, Mic } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
+import { MessageSquare, Code, Mic } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SettingRow, SettingsSelect, SettingsHeader, SettingsSection } from "@/components/settings/shared";
 import type { AppSettings, PreferredEditor, VoiceDictationMode } from "@/types";
@@ -17,27 +16,17 @@ export const GeneralSettings = memo(function GeneralSettings({
   onUpdateAppSettings,
 }: GeneralSettingsProps) {
   // Local optimistic state — synced from props once loaded
-  const [allowPrerelease, setAllowPrerelease] = useState(false);
   const [chatLimit, setChatLimit] = useState(10);
   const [preferredEditor, setPreferredEditor] = useState<PreferredEditor>("auto");
   const [voiceDictation, setVoiceDictation] = useState<VoiceDictationMode>("native");
 
   useEffect(() => {
     if (appSettings) {
-      setAllowPrerelease(appSettings.allowPrereleaseUpdates);
       setChatLimit(appSettings.defaultChatLimit || 10);
       setPreferredEditor(appSettings.preferredEditor || "auto");
       setVoiceDictation(appSettings.voiceDictation || "native");
     }
   }, [appSettings]);
-
-  const handleTogglePrerelease = useCallback(
-    async (checked: boolean) => {
-      setAllowPrerelease(checked); // optimistic
-      await onUpdateAppSettings({ allowPrereleaseUpdates: checked });
-    },
-    [onUpdateAppSettings],
-  );
 
   const handleChatLimitChange = useCallback(
     async (value: number) => {
@@ -70,21 +59,8 @@ export const GeneralSettings = memo(function GeneralSettings({
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="px-6 py-2">
-          {/* ── Updates section ── */}
-          <SettingsSection icon={Download} label="Updates" first>
-            <SettingRow
-              label="Include pre-release updates"
-              description="Receive beta versions with the latest features. Disable to only get stable releases."
-            >
-              <Switch
-                checked={allowPrerelease}
-                onCheckedChange={handleTogglePrerelease}
-              />
-            </SettingRow>
-          </SettingsSection>
-
           {/* ── Sidebar section ── */}
-          <SettingsSection icon={MessageSquare} label="Sidebar">
+          <SettingsSection icon={MessageSquare} label="Sidebar" first>
             <SettingRow
               label="Recent chats per project"
               description="Number of chats shown by default in each project. Click 'Show more' in the sidebar to load additional chats."

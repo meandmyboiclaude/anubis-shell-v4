@@ -24,10 +24,6 @@ import { reportError } from "./lib/error-utils";
 import { migrateFromOpenAcpUi } from "./lib/migration";
 import { glassEnabled, applyGlass, setGlassTint } from "./lib/glass";
 import { getAppSettings } from "./lib/app-settings";
-import { initAutoUpdater, getIsInstallingUpdate } from "./lib/updater";
-import { initPreReleaseCheck } from "./lib/prerelease-check";
-import { initPostHog, shutdownPostHog, reinitPostHog, captureEvent } from "./lib/posthog";
-import { getAcpAnalyticsPropertiesForSession } from "./ipc/acp-sessions";
 import { terminals } from "./ipc/terminal";
 
 // IPC module registrations
@@ -48,7 +44,6 @@ import * as codexSessionsIpc from "./ipc/codex-sessions";
 import * as mcpIpc from "./ipc/mcp";
 import * as settingsIpc from "./ipc/settings";
 import * as jiraIpc from "./ipc/jira";
-import { onSettingsChanged } from "./ipc/settings";
 
 // --- Performance: Chromium/V8 flags (must be set before app.whenReady()) ---
 app.commandLine.appendSwitch("enable-gpu-rasterization"); // force GPU raster for all content
@@ -341,32 +336,6 @@ mcpIpc.register();
 settingsIpc.register(getMainWindow);
 jiraIpc.register();
 
-// Listen for analytics settings changes and reinitialize PostHog
-let lastAnalyticsEnabled: boolean | undefined;
-onSettingsChanged((settings) => {
-  if (lastAnalyticsEnabled !== undefined && settings.analyticsEnabled !== lastAnalyticsEnabled) {
-    lastAnalyticsEnabled = settings.analyticsEnabled;
-    reinitPostHog().catch((err) => {
-      reportError("POSTHOG", err, { context: "reinitialize" });
-    });
-  } else {
-    lastAnalyticsEnabled = settings.analyticsEnabled;
-  }
-});
-
-// --- Renderer→main analytics bridge ---
-ipcMain.on("analytics:capture", (_event, eventName: string, properties?: Record<string, unknown>) => {
-  const nextProperties: Record<string, unknown> = properties ? { ...properties } : {};
-  const sessionId = typeof nextProperties.session_id === "string" ? nextProperties.session_id : null;
-  delete nextProperties.session_id;
-
-  if (nextProperties.engine === "acp" && sessionId) {
-    Object.assign(nextProperties, getAcpAnalyticsPropertiesForSession(sessionId) ?? {});
-  }
-
-  captureEvent(eventName, nextProperties).catch(() => { /* non-fatal */ });
-});
-
 // --- DevTools in separate window via remote debugging ---
 let devToolsWindow: BrowserWindow | null = null;
 
@@ -461,13 +430,6 @@ app.whenReady().then(() => {
   }
 
   createWindow();
-  initAutoUpdater(getMainWindow);
-  initPreReleaseCheck(getMainWindow);
-
-  // Initialize PostHog analytics (if enabled in settings) — fire-and-forget to avoid blocking startup
-  initPostHog().catch((err) => {
-    reportError("POSTHOG", err, { context: "startup-init" });
-  });
 
   // Allow microphone access for Whisper voice dictation (getUserMedia in renderer)
   session.defaultSession.setPermissionRequestHandler(
@@ -504,27 +466,8 @@ app.whenReady().then(() => {
   }
 });
 
-app.on("will-quit", (event) => {
+app.on("will-quit", () => {
   globalShortcut.unregisterAll();
-
-  // When an update is being installed, let the updater control the quit lifecycle.
-  // In that case, fire-and-forget PostHog shutdown and do not delay quit.
-  if (getIsInstallingUpdate()) {
-    void shutdownPostHog();
-    return;
-  }
-
-  // For normal quits, delay process exit until PostHog has flushed pending events.
-  event.preventDefault();
-
-  shutdownPostHog()
-    .catch((err) => {
-      // Log and continue exit even if analytics shutdown fails
-      reportError("POSTHOG", err, { context: "shutdown" });
-    })
-    .finally(() => {
-      app.exit(0);
-    });
 });
 
 app.on("window-all-closed", () => {
@@ -538,9 +481,5 @@ app.on("window-all-closed", () => {
   }
   terminals.clear();
 
-  // When quitAndInstall() is running, Squirrel.Mac needs to control the quit lifecycle.
-  // Calling app.quit() here would kill the process before the update is applied on macOS.
-  if (!getIsInstallingUpdate()) {
-    app.quit();
-  }
+  app.quit();
 });

@@ -16,8 +16,6 @@ export default defineConfig({
     "node-pty",
     "electron-liquid-glass",
     "@anthropic-ai/claude-agent-sdk",
-    "electron-updater",
-    "posthog-node",
   ],
   noExternal: [],
   treeshake: true,
