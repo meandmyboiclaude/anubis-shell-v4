@@ -37,6 +37,7 @@
     "@monaco-editor/react": "^4.7.0",
     "@posthog/react": "^1.8.2",
     "@tanstack/react-virtual": "^3.13.22",
+    "chokidar": "^5.0.0",
     "dompurify": "^3.3.3",
     "electron-context-menu": "^4.1.1",
     "electron-liquid-glass": "github:darkkatarsis/electron-liquid-glass",
