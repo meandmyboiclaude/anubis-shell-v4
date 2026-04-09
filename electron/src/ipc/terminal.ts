@@ -34,7 +34,13 @@ interface TerminalEntry {
 export const terminals = new Map<string, TerminalEntry>();
 
 export function register(getMainWindow: () => BrowserWindow | null): void {
-  ipcMain.handle("terminal:create", (_event, { cwd, cols, rows, spaceId }: { cwd?: string; cols?: number; rows?: number; spaceId?: string } = {}) => {
+  // NOTE: the `cwd` parameter from the renderer is intentionally ignored.
+  // In v4 the Linux PTY bridge decides the working directory for CC
+  // (`--cc-cwd` override or `/home/user` default). On Windows the
+  // renderer's cwd would be a `C:\Users\...` path the bridge cannot
+  // honor. The field stays in the IPC signature for backward-compat
+  // with older renderer builds; it is destructured but discarded.
+  ipcMain.handle("terminal:create", (_event, { cwd: _ignoredCwd, cols, rows, spaceId }: { cwd?: string; cols?: number; rows?: number; spaceId?: string } = {}) => {
     try {
       const terminalId = crypto.randomUUID();
 
@@ -44,7 +50,6 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
         spaceId: spaceId ?? "default",
         cols: cols || 80,
         rows: rows || 24,
-        cwd,
       });
 
       const entry: TerminalEntry = {
@@ -95,7 +100,10 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
         safeSend(getMainWindow, "terminal:exit", { terminalId, exitCode });
       });
 
-      log("TERMINAL", `Created terminal ${terminalId.slice(0, 8)} spaceId=${spaceId ?? "default"} cwd=${cwd}`);
+      // cwd is deliberately not logged — the Linux PTY bridge chooses the
+      // working directory for CC; any cwd arriving from the renderer is
+      // discarded (see `_ignoredCwd` above).
+      log("TERMINAL", `Created terminal ${terminalId.slice(0, 8)} spaceId=${spaceId ?? "default"}`);
       return { terminalId };
     } catch (err) {
       const errMsg = reportError("TERMINAL_CREATE_ERR", err);

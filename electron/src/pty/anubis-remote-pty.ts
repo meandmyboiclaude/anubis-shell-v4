@@ -26,7 +26,14 @@ export interface AnubisRemotePtyOptions {
   spaceId: string;
   cols: number;
   rows: number;
-  cwd?: string;
+  // NOTE: no `cwd` field. The bridge runs on Linux and decides the cwd for
+  // CC (via `--cc-cwd` or `/home/user` default). Clients on Windows would
+  // otherwise forward native paths like `C:\Users\...` which the bridge
+  // cannot honor. Keeping cwd out of the hello payload is Phase 4.0
+  // punch-list item #2: "Windows cwd from hello payload falls back
+  // silently to bridge's own cwd" — resolved by simply not sending one.
+  // Phase 4.2 may reintroduce a logical workspace identifier if a
+  // bridge-side workspace map is added.
   sessionIdHint?: string;
 }
 
@@ -121,10 +128,13 @@ export class AnubisRemotePty {
 
   private handleConnect(): void {
     this.connected = true;
+    // Hello payload deliberately does NOT include `cwd`. The Linux PTY
+    // bridge chooses the working directory for CC (`--cc-cwd` override
+    // or `/home/user` default). Forwarding `process.cwd()` from a
+    // Windows client would send a path the bridge cannot honor.
     const hello = makeFrame("hello", this.nextSeq(), {
       space_id: this.options.spaceId,
       client_version: "anubis-shell-v4",
-      cwd: this.options.cwd,
       rows: this.rows,
       cols: this.cols,
       session_id_hint: this.options.sessionIdHint,
