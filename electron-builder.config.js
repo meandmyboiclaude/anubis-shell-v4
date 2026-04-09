@@ -77,11 +77,46 @@ module.exports = {
   // nodeModuleFilePatterns (node_modules filtering). App directory exclusions
   // are handled by the afterPack hook above which strips bloat from the asar.
   files: [
-    "!**/{test,tests,__tests__,__mocks__,spec,specs}/**",
+    // Test + spec directories (many packages ship test fixtures)
+    "!**/{test,tests,__tests__,__mocks__,spec,specs,example,examples,sample,samples,demo,demos,fixtures}/**",
+    // TypeScript declaration files and sourcemaps
     "!**/*.d.ts",
     "!**/*.d.cts",
     "!**/*.d.mts",
     "!**/*.map",
+    // Documentation and metadata files that ship inside node_modules
+    "!**/*.md",
+    "!**/*.markdown",
+    "!**/{README,readme,Readme}*",
+    "!**/{CHANGELOG,changelog,Changelog}*",
+    "!**/{HISTORY,history}*",
+    "!**/{AUTHORS,authors}*",
+    "!**/{CONTRIBUTORS,contributors}*",
+    "!**/{CONTRIBUTING,contributing}*",
+    "!**/{LICENSE,license,LICENCE,licence}*",
+    "!**/{NOTICE,notice}*",
+    "!**/{TODO,todo}*",
+    // VCS and editor metadata
+    "!**/.github/**",
+    "!**/.gitlab/**",
+    "!**/.vscode/**",
+    "!**/.idea/**",
+    "!**/.editorconfig",
+    "!**/.eslintrc*",
+    "!**/.prettierrc*",
+    "!**/.npmrc",
+    "!**/.nvmrc",
+    "!**/.travis.yml",
+    "!**/.circleci/**",
+    // Dev-only docs inside deps
+    "!**/docs/**",
+    "!**/doc/**",
+    "!**/man/**",
+    // TypeScript source copies that ship alongside compiled JS
+    "!**/*.ts",
+    "!**/*.tsx",
+    "!**/src/**/*.ts",
+    "!**/src/**/*.tsx",
   ],
 
   // --- ASAR packing ---
