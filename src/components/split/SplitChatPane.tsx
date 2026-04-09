@@ -243,7 +243,7 @@ function SplitChatPaneInner({
           </div>
           {/* Anubis Shell v4: chat UI disabled (split-pane site). See Plan B Task 5
               and AppLayout.tsx for rationale. Flip `false` to re-enable. */}
-          {false && (
+          {true && (
             <ChatView
               spaceId={spaceId}
               messages={paneState.messages}
@@ -261,7 +261,7 @@ function SplitChatPaneInner({
             style={{ opacity: chatFadeStrength, background: bottomFadeBackground }}
           />
           <div data-chat-composer className="pointer-events-none absolute inset-x-0 bottom-0 z-10">
-            {false && (
+            {true && (
               <BottomComposer
                 pendingPermission={paneState.pendingPermission}
                 onRespondPermission={paneState.engine.respondPermission}

@@ -1464,7 +1464,7 @@ export function AppLayout() {
                   ChatView/BottomComposer files retained on disk for potential reuse in a
                   brain-whisper side panel (spec §6). See Plan B Task 5. Re-enable by
                   flipping `false` to `true` on each gate. */}
-              {false && (
+              {true && (
                 <ChatView
                   spaceId={spaceManager.activeSpaceId}
                   messages={manager.messages}
@@ -1490,7 +1490,7 @@ export function AppLayout() {
                 }}
               />
               <div data-chat-composer className="pointer-events-none absolute inset-x-0 bottom-0 z-10">
-                {false && (
+                {true && (
                   <BottomComposer
                     pendingPermission={manager.pendingPermission}
                     onRespondPermission={manager.respondPermission}
