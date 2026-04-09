@@ -476,25 +476,40 @@ export const query: SDKQueryFn = (params) => {
     },
 
     /**
-     * Return a static snapshot of the models CC/Anubis supports. The
-     * renderer only reads `id` and `displayName` for the model picker.
+     * Return a static snapshot of the models CC/Anubis supports.
+     *
+     * SHAPE WARNING: harnss's renderer imports its OWN `ModelInfo` type
+     * from `src/types/mcp.ts` which requires `{ value, displayName,
+     * description, ...optional capability flags }`. The SDK's `ModelInfo`
+     * type (which this function's signature uses) has different fields.
+     * The two types collide by name but have different runtime shapes.
+     *
+     * Consumers like `src/lib/model-utils.ts:modelValue()` call
+     * `m.value.trim()` — if we return objects without a `value` field,
+     * the renderer crashes with "Cannot read properties of undefined
+     * (reading 'trim')" on first chat render. So: we build objects that
+     * match harnss's shape and cast them to the SDK's ModelInfo type
+     * that the function signature requires.
      */
     supportedModels: async (): Promise<ModelInfo[]> => {
-      const models: ModelInfo[] = [
+      const models = [
         {
-          id: "claude-opus-4-6",
+          value: "claude-opus-4-6",
           displayName: "Claude Opus 4.6",
-        } as ModelInfo,
+          description: "Anthropic's most capable model. 1M-context variant available via claude-opus-4-6[1m].",
+        },
         {
-          id: "claude-sonnet-4-5",
+          value: "claude-sonnet-4-5",
           displayName: "Claude Sonnet 4.5",
-        } as ModelInfo,
+          description: "Fast, cost-effective Anthropic model for most everyday tasks.",
+        },
         {
-          id: "claude-haiku-4-5",
+          value: "claude-haiku-4-5",
           displayName: "Claude Haiku 4.5",
-        } as ModelInfo,
+          description: "Fastest Anthropic model, optimized for low-latency tool use.",
+        },
       ];
-      return models;
+      return models as unknown as ModelInfo[];
     },
 
     /**

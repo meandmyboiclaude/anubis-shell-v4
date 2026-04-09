@@ -177,13 +177,27 @@ describe("sdk-bridge-shim", () => {
 
   // ---- Fully-implemented methods ----------------------------------------
 
-  it("supportedModels() returns a non-empty array with id fields", async () => {
+  it("supportedModels() returns models matching harnss's ModelInfo shape", async () => {
+    // Regression: Phase 4.1 shipped with `{ id, displayName }` shaped objects
+    // cast as `ModelInfo`, but harnss's own ModelInfo (src/types/mcp.ts) requires
+    // `value`, `displayName`, and `description`. Consumers like
+    // src/lib/model-utils.ts:modelValue() call `m.value.trim()`, which crashed
+    // the renderer with "Cannot read properties of undefined (reading 'trim')"
+    // on first chat render. See /home/user/shared/PHASE-4-1-HANDOFF-2026-04-09*.
     const handle = makeHandle();
     const models = await handle.supportedModels();
     expect(Array.isArray(models)).toBe(true);
     expect(models.length).toBeGreaterThan(0);
     for (const m of models) {
-      expect(typeof m.id).toBe("string");
+      // Cast as Record so we can assert on the runtime shape rather than
+      // the SDK type (which uses `id`, not `value`). harnss's own ModelInfo
+      // is what actually reads these fields.
+      const rec = m as unknown as Record<string, unknown>;
+      expect(typeof rec.value).toBe("string");
+      expect((rec.value as string).length).toBeGreaterThan(0);
+      expect(typeof rec.displayName).toBe("string");
+      expect((rec.displayName as string).length).toBeGreaterThan(0);
+      expect(typeof rec.description).toBe("string");
     }
   });
 
