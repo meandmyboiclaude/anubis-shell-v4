@@ -72,6 +72,8 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 
 import { JsonlTailer } from "./jsonl-tailer";
+import type { AnubisRemotePty } from "../pty/anubis-remote-pty";
+import { sessionRegistry } from "../pty/session-registry";
 
 /**
  * Re-exports so downstream callers can write
@@ -96,9 +98,7 @@ export type SDKQueryFn = (params: {
 function warn(method: string, detail?: string): void {
   const suffix = detail ? ` — ${detail}` : "";
   // eslint-disable-next-line no-console
-  console.warn(
-    `sdk-bridge-shim: ${method}() is a no-op until Task 6 wires bridge.sendKeys${suffix}`,
-  );
+  console.warn(`sdk-bridge-shim: ${method}() is a no-op${suffix}`);
 }
 
 /**
@@ -324,6 +324,40 @@ export const query: SDKQueryFn = (params) => {
   const projectDir = resolveProjectDir(cwd);
   const startTime = Date.now();
 
+  // The bridge session ID is the key SessionRegistry uses to find the
+  // AnubisRemotePty spawned by the terminal tool island. We read it
+  // from `options.sessionId` when the caller supplies one (claude-
+  // sessions.ts does), otherwise we fall back to a synthetic UUID so
+  // the shim still works in tests and one-off queries. When no pty is
+  // registered under this ID the write methods below become no-ops —
+  // deliberate graceful degradation, see `lookupPty` below.
+  const bridgeSessionId: string =
+    params.options?.sessionId ?? `shim-${globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)}`;
+
+  /**
+   * Fetch the pty for this query's bridge session, or null if none is
+   * registered. Called on every write-side method — we don't cache the
+   * instance because the terminal island may re-create the pty after a
+   * bridge reconnect and we want the shim to pick up the new one on
+   * the next write.
+   *
+   * Phase 4.1 shim fallback: the harnss `claude-sessions.ts` sets
+   * `options.sessionId` to the claude session UUID, but the
+   * terminal tool island registers under its own terminalId, so the
+   * two keys don't align yet. When no exact match is found we fall
+   * back to the first registered entry — this is fine for the
+   * single-terminal Phase 4.1 test scenarios and gives end-to-end
+   * byte flow today. Phase 4.2 will replace the fallback with
+   * explicit coordination between chat and terminal panes.
+   */
+  const lookupPty = (): AnubisRemotePty | null => {
+    const exact = sessionRegistry.get(bridgeSessionId);
+    if (exact) return exact;
+    const ids = sessionRegistry.list();
+    if (ids.length === 0) return null;
+    return sessionRegistry.get(ids[0]);
+  };
+
   // Kick off discovery immediately so the JSONL file gets found as soon
   // as CC creates it. We don't await — the async iterator awaits on the
   // first next() call.
@@ -334,6 +368,85 @@ export const query: SDKQueryFn = (params) => {
   });
 
   const iter = createShimIterator(discoverPromise);
+
+  /**
+   * Extract the text a user wants to send to CC out of an
+   * `SDKUserMessage`. The renderer sends messages shaped like
+   *   `{ type: "user", message: { role: "user", content: "hello" } }`
+   * OR the richer Anthropic-SDK shape with an array of content blocks.
+   * We stringify everything we find and return a trimmed concatenation;
+   * empty or tool-only messages return `""` and are skipped by the
+   * caller.
+   */
+  const extractUserText = (msg: SDKUserMessage): string => {
+    const content = msg?.message?.content;
+    if (typeof content === "string") return content;
+    if (!Array.isArray(content)) return "";
+    const parts: string[] = [];
+    for (const block of content) {
+      if (!block || typeof block !== "object") continue;
+      const rec = block as Record<string, unknown>;
+      if (rec.type === "text" && typeof rec.text === "string") {
+        parts.push(rec.text);
+      }
+    }
+    return parts.join("\n");
+  };
+
+  /**
+   * Consume the caller-supplied `AsyncIterable<SDKUserMessage>` and
+   * forward each message's text to the bridge pty. This is the main
+   * write path for the current `claude-sessions.ts`
+   * `claude:send` handler — that handler pushes into an AsyncChannel
+   * which is handed to us as `params.prompt`. We iterate it in the
+   * background so the iterator on the read side (the JSONL tailer)
+   * stays independent.
+   *
+   * If the caller supplied a plain string prompt (not an iterable),
+   * we fire-and-forget a single write.
+   */
+  const forwardUserMessage = (msg: SDKUserMessage): void => {
+    const text = extractUserText(msg);
+    if (text.length === 0) return;
+    const pty = lookupPty();
+    if (!pty) {
+      warn("streamInput", `no pty registered for session=${bridgeSessionId.slice(0, 8)}`);
+      return;
+    }
+    // Carriage return matches what a TTY sees when the user presses
+    // Enter — CC's line reader expects \r, not \n, per the harnss
+    // terminal paste path.
+    pty.write(`${text}\r`);
+  };
+
+  const consumePromptIterable = async (
+    iterable: AsyncIterable<SDKUserMessage>,
+  ): Promise<void> => {
+    try {
+      for await (const msg of iterable) {
+        forwardUserMessage(msg);
+      }
+    } catch (err) {
+      const m = err instanceof Error ? err.message : String(err);
+      // eslint-disable-next-line no-console
+      console.warn(`sdk-bridge-shim: prompt iterable drained with error: ${m}`);
+    }
+  };
+
+  if (typeof params.prompt === "string") {
+    // Defer until next tick so the handle is fully constructed before
+    // any write fires — mirrors node's own lazy stream semantics and
+    // makes the behavior deterministic in tests.
+    queueMicrotask(() => {
+      const text = params.prompt as string;
+      if (text.length === 0) return;
+      const pty = lookupPty();
+      if (!pty) return;
+      pty.write(`${text}\r`);
+    });
+  } else if (params.prompt && typeof (params.prompt as AsyncIterable<SDKUserMessage>)[Symbol.asyncIterator] === "function") {
+    void consumePromptIterable(params.prompt as AsyncIterable<SDKUserMessage>);
+  }
 
   const handle: Query = {
     // ----- AsyncGenerator protocol -------------------------------------
@@ -353,11 +466,13 @@ export const query: SDKQueryFn = (params) => {
     // ----- Fully implemented control surface ---------------------------
     /**
      * Stop the tailer, close the discover watcher, resolve any pending
-     * iterator waiter with `{ done: true }`. Idempotent — safe to call
-     * multiple times.
+     * iterator waiter with `{ done: true }`, and drop our entry from
+     * SessionRegistry (the terminal island may still hold the pty
+     * open — we just stop routing writes through it). Idempotent.
      */
     close: (): void => {
       void iter.close();
+      sessionRegistry.unregister(bridgeSessionId);
     },
 
     /**
@@ -451,62 +566,125 @@ export const query: SDKQueryFn = (params) => {
     // CRITICAL: these must NOT throw. `setPermissionMode` in particular
     // is called during session setup in `claude-sessions.ts` and would
     // crash the whole session-opening flow if it threw.
-    // TODO(Task 6): replace each with a call to `bridge.sendKeys` or
-    // the corresponding control IPC.
+    // ----- Write paths wired to SessionRegistry + AnubisRemotePty -----
+    // All of these look up the pty keyed by this query's bridgeSessionId
+    // and forward a control byte / slash command to CC. When no pty is
+    // registered we log a warning and no-op — critically, `close()` and
+    // `setPermissionMode()` MUST NOT throw in that case (session setup
+    // in `claude-sessions.ts` calls `setPermissionMode` before the
+    // first user turn, and a throw there wedges the whole chat).
 
+    /**
+     * Send a Ctrl-C to interrupt whatever CC is currently doing. If
+     * no pty is registered, noop — the claude-sessions cleanup path
+     * runs this speculatively on stop/restart/shutdown.
+     */
     interrupt: (): Promise<void> => {
-      warn("interrupt");
+      const pty = lookupPty();
+      if (!pty) {
+        warn("interrupt", `no pty for session=${bridgeSessionId.slice(0, 8)}`);
+        return Promise.resolve();
+      }
+      pty.write("\x03");
       return Promise.resolve();
     },
 
+    /**
+     * Issue CC's `/permissions <mode>` slash command. Noop on missing
+     * pty. MUST NOT THROW — session setup depends on it.
+     */
     setPermissionMode: (_mode): Promise<void> => {
-      warn("setPermissionMode");
+      const mode = typeof _mode === "string" ? _mode : "";
+      const pty = lookupPty();
+      if (!pty) {
+        warn("setPermissionMode", `no pty for session=${bridgeSessionId.slice(0, 8)}`);
+        return Promise.resolve();
+      }
+      if (mode.length === 0) return Promise.resolve();
+      pty.write(`/permissions ${mode}\r`);
       return Promise.resolve();
     },
 
+    /**
+     * Issue CC's `/model <name>` slash command. Noop on missing pty
+     * or empty model name.
+     */
     setModel: (_model?: string): Promise<void> => {
-      warn("setModel");
+      const pty = lookupPty();
+      if (!pty) {
+        warn("setModel", `no pty for session=${bridgeSessionId.slice(0, 8)}`);
+        return Promise.resolve();
+      }
+      if (!_model || _model.length === 0) return Promise.resolve();
+      pty.write(`/model ${_model}\r`);
       return Promise.resolve();
     },
 
+    /**
+     * Phase 4.2: there's no CC-side slash command for this today,
+     * so we warn-and-noop. Kept here as a stable surface for future
+     * wiring without breaking existing call sites.
+     */
     setMaxThinkingTokens: (_maxThinkingTokens: number): Promise<void> => {
-      warn("setMaxThinkingTokens");
+      warn("setMaxThinkingTokens", "Phase 4.2 — not yet mapped to a CC command");
       return Promise.resolve();
     },
 
+    /** Phase 4.2 — see setMaxThinkingTokens. */
     applyFlagSettings: (_settings): Promise<void> => {
-      warn("applyFlagSettings");
+      warn("applyFlagSettings", "Phase 4.2 — no CC slash command yet");
       return Promise.resolve();
     },
 
+    /**
+     * Phase 4.2: rewindFiles needs bridge-side filesystem cooperation
+     * to revert file checkpoints. Warn-and-noop for now; returning an
+     * empty RewindFilesResult keeps the renderer's UI from crashing
+     * on the response shape.
+     */
     rewindFiles: (
       _userMessageId: string,
       _options?: unknown,
     ): Promise<RewindFilesResult> => {
-      warn("rewindFiles");
+      warn("rewindFiles", "Phase 4.2 — needs bridge-side checkpoint wiring");
       return Promise.resolve({} as RewindFilesResult);
     },
 
+    /** Phase 4.2 — MCP control surface not yet bridged. */
     reconnectMcpServer: (_serverName: string): Promise<void> => {
-      warn("reconnectMcpServer");
+      warn("reconnectMcpServer", "Phase 4.2 — MCP controls not yet bridged");
       return Promise.resolve();
     },
 
+    /** Phase 4.2 — MCP control surface not yet bridged. */
     toggleMcpServer: (
       _serverName: string,
       _enabled: boolean,
     ): Promise<void> => {
-      warn("toggleMcpServer");
+      warn("toggleMcpServer", "Phase 4.2 — MCP controls not yet bridged");
       return Promise.resolve();
     },
 
+    /** Phase 4.2 — MCP control surface not yet bridged. */
     setMcpServers: (_servers): Promise<McpSetServersResult> => {
-      warn("setMcpServers");
+      warn("setMcpServers", "Phase 4.2 — MCP controls not yet bridged");
       return Promise.resolve({} as McpSetServersResult);
     },
 
-    streamInput: (_stream: AsyncIterable<SDKUserMessage>): void => {
-      warn("streamInput", "input forwarding lands in Task 6");
+    /**
+     * Main user-input path. Consumes the stream in the background and
+     * forwards each extracted text chunk to the pty as a line. Noop
+     * per-message on missing pty (handled inside forwardUserMessage).
+     *
+     * The SDK's signature is `(stream) => Promise<void>` that resolves
+     * when the stream finishes — we resolve immediately and let the
+     * iterator drain in the background because the caller (harnss's
+     * claude-sessions.ts) uses streamInput as a fire-and-forget
+     * "attach this async source" channel, not as a completion await.
+     */
+    streamInput: (stream: AsyncIterable<SDKUserMessage>): Promise<void> => {
+      void consumePromptIterable(stream);
+      return Promise.resolve();
     },
   } as Query;
 

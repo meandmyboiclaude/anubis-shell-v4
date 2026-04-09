@@ -107,6 +107,37 @@ vi.mock("chokidar", () => ({
   },
 }));
 
+// The shim's write paths look up an AnubisRemotePty in the
+// SessionRegistry. We mock the registry with an in-memory map so tests
+// can pre-register a fake pty and inspect its `write` calls.
+const registryHoist = vi.hoisted(() => {
+  const map = new Map<string, { write: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> }>();
+  return {
+    map,
+    makeFakePty: () => ({
+      write: vi.fn<[string], void>(),
+      kill: vi.fn<[string?], void>(),
+    }),
+  };
+});
+
+vi.mock("../../pty/session-registry", () => ({
+  sessionRegistry: {
+    register: (id: string, pty: unknown) =>
+      registryHoist.map.set(id, pty as { write: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> }),
+    get: (id: string) => registryHoist.map.get(id) ?? null,
+    unregister: (id: string) => registryHoist.map.delete(id),
+    list: () => Array.from(registryHoist.map.keys()),
+    resetForTests: () => registryHoist.map.clear(),
+  },
+  register: (id: string, pty: unknown) =>
+    registryHoist.map.set(id, pty as { write: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> }),
+  get: (id: string) => registryHoist.map.get(id) ?? null,
+  unregister: (id: string) => registryHoist.map.delete(id),
+  list: () => Array.from(registryHoist.map.keys()),
+  resetForTests: () => registryHoist.map.clear(),
+}));
+
 // ---- Imports under test --------------------------------------------------
 import {
   query,
@@ -122,6 +153,7 @@ function makeHandle(): QueryHandle {
 describe("sdk-bridge-shim", () => {
   beforeEach(() => {
     tailerInstances.length = 0;
+    registryHoist.map.clear();
   });
 
   it("exports a callable query() function", () => {
@@ -264,6 +296,122 @@ describe("sdk-bridge-shim", () => {
         })(),
       ),
     ).not.toThrow();
+  });
+
+  // ---- Write-path routing through SessionRegistry ------------------------
+
+  function buildHandleForSession(sessionId: string) {
+    return query({
+      prompt: (async function* () {
+        /* start empty — tests push via streamInput */
+      })(),
+      options: { sessionId } as unknown as Parameters<typeof query>[0]["options"],
+    });
+  }
+
+  it("interrupt() writes Ctrl-C to the registered pty", async () => {
+    const sessionId = "00000000-0000-0000-0000-00000000beef";
+    const fake = registryHoist.makeFakePty();
+    registryHoist.map.set(sessionId, fake);
+    const handle = buildHandleForSession(sessionId);
+    await handle.interrupt();
+    expect(fake.write).toHaveBeenCalledWith("\x03");
+  });
+
+  it("setModel() writes a /model slash command to the pty", async () => {
+    const sessionId = "00000000-0000-0000-0000-000000000001";
+    const fake = registryHoist.makeFakePty();
+    registryHoist.map.set(sessionId, fake);
+    const handle = buildHandleForSession(sessionId);
+    await handle.setModel("claude-opus-4-6");
+    expect(fake.write).toHaveBeenCalledWith("/model claude-opus-4-6\r");
+  });
+
+  it("setPermissionMode() writes a /permissions slash command", async () => {
+    const sessionId = "00000000-0000-0000-0000-000000000002";
+    const fake = registryHoist.makeFakePty();
+    registryHoist.map.set(sessionId, fake);
+    const handle = buildHandleForSession(sessionId);
+    await handle.setPermissionMode("plan");
+    expect(fake.write).toHaveBeenCalledWith("/permissions plan\r");
+  });
+
+  it("streamInput() drains user messages and writes their text to the pty", async () => {
+    const sessionId = "00000000-0000-0000-0000-000000000003";
+    const fake = registryHoist.makeFakePty();
+    registryHoist.map.set(sessionId, fake);
+    const handle = buildHandleForSession(sessionId);
+
+    async function* src() {
+      yield {
+        type: "user",
+        message: { role: "user", content: "hello" },
+        parent_tool_use_id: null,
+        session_id: sessionId,
+      } as unknown as Parameters<typeof handle.streamInput>[0] extends AsyncIterable<infer U>
+        ? U
+        : never;
+    }
+
+    await handle.streamInput(src() as never);
+    // The iterator runs in the background — give it a microtask tick
+    // to drain. `await Promise.resolve()` twice covers the async for
+    // loop's two-step startup (get iterator + first next()).
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(fake.write).toHaveBeenCalledWith("hello\r");
+  });
+
+  it("interrupt() is a silent no-op when no pty is registered", async () => {
+    const handle = buildHandleForSession("ghost-session-id");
+    await expect(handle.interrupt()).resolves.toBeUndefined();
+  });
+
+  it("setPermissionMode() NEVER throws when session is missing (CRITICAL)", async () => {
+    // This is the regression that would wedge claude-sessions.ts on
+    // startup if the registry ever fell out of sync with the caller.
+    const handle = buildHandleForSession("missing-session");
+    await expect(
+      handle.setPermissionMode("default"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("setModel() is a no-op when no pty is registered", async () => {
+    const handle = buildHandleForSession("also-missing");
+    await expect(
+      handle.setModel("claude-opus-4-6"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("streamInput() is a per-message no-op when no pty is registered", async () => {
+    const handle = buildHandleForSession("ghost-sess");
+    async function* src() {
+      yield {
+        type: "user",
+        message: { role: "user", content: "whatever" },
+        parent_tool_use_id: null,
+        session_id: "ghost-sess",
+      } as never;
+    }
+    await expect(handle.streamInput(src() as never)).resolves.toBeUndefined();
+  });
+
+  it("close() removes the shim's entry from the registry", () => {
+    const sessionId = "00000000-0000-0000-0000-000000000004";
+    const fake = registryHoist.makeFakePty();
+    registryHoist.map.set(sessionId, fake);
+    const handle = buildHandleForSession(sessionId);
+    handle.close();
+    expect(registryHoist.map.has(sessionId)).toBe(false);
+  });
+
+  it("close() does not kill the pty (terminal island owns lifecycle)", () => {
+    const sessionId = "00000000-0000-0000-0000-000000000005";
+    const fake = registryHoist.makeFakePty();
+    registryHoist.map.set(sessionId, fake);
+    const handle = buildHandleForSession(sessionId);
+    handle.close();
+    expect(fake.kill).not.toHaveBeenCalled();
   });
 
   // ---- resolveProjectDir -------------------------------------------------

@@ -285,6 +285,14 @@ declare global {
         onData: (callback: (data: { terminalId: string; data: string; seq: number }) => void) => () => void;
         onExit: (callback: (data: { terminalId: string; exitCode: number }) => void) => () => void;
       };
+      // Phase 4.1 raw-byte bridge forwarding. Renderer uses this to
+      // pipe user keystrokes into the CC process running behind the
+      // Anubis PTY bridge without opening a second TCP connection.
+      // Keyed by the harnss session/terminal ID the main-process
+      // SessionRegistry tracks.
+      bridge: {
+        sendKeys: (sessionId: string, keys: string) => Promise<{ ok: boolean; error?: string }>;
+      };
       acp: {
         log: (label: string, data: unknown) => void;
         start: (options: { agentId: string; cwd: string; mcpServers?: McpServerConfig[] }) => Promise<ACPStartResult>;

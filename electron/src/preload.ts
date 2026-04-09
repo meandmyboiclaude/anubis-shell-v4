@@ -223,6 +223,18 @@ contextBridge.exposeInMainWorld("claude", {
       return () => ipcRenderer.removeListener("terminal:exit", listener);
     },
   },
+  // Phase 4.1 write-side of the PTY bridge shim. The renderer uses
+  // `window.claude.bridge.sendKeys(sessionId, keys)` to forward raw
+  // bytes to a CC process running behind the Anubis bridge at
+  // 172.30.0.20:9876. The main-process handler looks the session up
+  // in SessionRegistry; missing sessions no-op silently.
+  bridge: {
+    sendKeys: (sessionId: string, keys: string) =>
+      ipcRenderer.invoke("anubis:bridge:sendKeys", sessionId, keys) as Promise<{
+        ok: boolean;
+        error?: string;
+      }>,
+  },
   acp: {
     log: (label: string, data: unknown) => ipcRenderer.send("acp:log", label, data),
     start: (options: { agentId: string; cwd: string; mcpServers?: unknown[] }) => ipcRenderer.invoke("acp:start", options),

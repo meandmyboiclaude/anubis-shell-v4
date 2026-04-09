@@ -11,6 +11,7 @@ import {
 } from "../lib/terminal-history";
 import type { TerminalHistoryState } from "../lib/terminal-history";
 import { AnubisRemotePty } from "../pty/anubis-remote-pty";
+import { sessionRegistry } from "../pty/session-registry";
 
 interface TerminalEntry {
   pty: {
@@ -60,6 +61,13 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
         destroyed: false,
       };
       terminals.set(terminalId, entry);
+      // Expose this pty to the sdk-bridge-shim so it can forward user
+      // prompts, Ctrl-C, and slash-command control bytes through the
+      // same bridge connection. Keyed by terminal ID (the only stable
+      // harnss-side identifier we have at spawn time). Phase 4.2 will
+      // reconcile this with `claude-sessions.ts`'s separate session ID
+      // so chat and terminal panes can share one CC process.
+      sessionRegistry.register(terminalId, ptyProcess);
       void captureEvent("terminal_created");
 
       ptyProcess.onData((data: string) => {
@@ -74,6 +82,10 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
         log("TERMINAL", `Terminal ${terminalId.slice(0, 8)} exited with code ${exitCode}`);
         entry.exited = true;
         entry.exitCode = exitCode;
+        // Pty is gone — drop the shim's write-routing entry so further
+        // `interrupt()`/`streamInput()` calls become no-ops instead of
+        // firing bytes at a closed socket.
+        sessionRegistry.unregister(terminalId);
         const exitNotice = "\r\n\x1b[2m[process exited]\x1b[0m\r\n";
         entry.history = appendTerminalHistory(entry.history, exitNotice);
         entry.seq += 1;
@@ -155,6 +167,7 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
       term.destroyed = true;
       if (!term.exited) term.pty.kill();
       terminals.delete(terminalId);
+      sessionRegistry.unregister(terminalId);
       log("TERMINAL", `Destroyed terminal ${terminalId.slice(0, 8)}`);
     }
     return { ok: true };
@@ -166,6 +179,7 @@ export function register(getMainWindow: () => BrowserWindow | null): void {
       term.destroyed = true;
       if (!term.exited) term.pty.kill();
       terminals.delete(terminalId);
+      sessionRegistry.unregister(terminalId);
       log("TERMINAL", `Destroyed terminal ${terminalId.slice(0, 8)} for space ${spaceId}`);
     }
     return { ok: true };
