@@ -1460,22 +1460,28 @@ export function AppLayout() {
                   onClose={() => setChatSearchOpen(false)}
                 />
               )}
-              <ChatView
-                spaceId={spaceManager.activeSpaceId}
-                messages={manager.messages}
-                isProcessing={manager.isProcessing}
-                showThinking={showThinking}
-                extraBottomPadding={!!manager.pendingPermission}
-                scrollToMessageId={scrollToMessageId}
-                onScrolledToMessage={handleScrolledToMessage}
-                sessionId={manager.activeSessionId}
-                onRevert={manager.isConnected && manager.revertFiles ? handleRevert : undefined}
-                onFullRevert={manager.isConnected && manager.fullRevert ? handleFullRevert : undefined}
-                onTopScrollProgress={handleTopScrollProgress}
-                onSendQueuedNow={handleSendQueuedNow}
-                onUnqueueQueuedMessage={handleUnqueueMessage}
-                sendNextId={manager.sendNextId}
-              />
+              {/* Anubis Shell v4: chat UI disabled — primary interaction is PTY terminal pane.
+                  ChatView/BottomComposer files retained on disk for potential reuse in a
+                  brain-whisper side panel (spec §6). See Plan B Task 5. Re-enable by
+                  flipping `false` to `true` on each gate. */}
+              {false && (
+                <ChatView
+                  spaceId={spaceManager.activeSpaceId}
+                  messages={manager.messages}
+                  isProcessing={manager.isProcessing}
+                  showThinking={showThinking}
+                  extraBottomPadding={!!manager.pendingPermission}
+                  scrollToMessageId={scrollToMessageId}
+                  onScrolledToMessage={handleScrolledToMessage}
+                  sessionId={manager.activeSessionId}
+                  onRevert={manager.isConnected && manager.revertFiles ? handleRevert : undefined}
+                  onFullRevert={manager.isConnected && manager.fullRevert ? handleFullRevert : undefined}
+                  onTopScrollProgress={handleTopScrollProgress}
+                  onSendQueuedNow={handleSendQueuedNow}
+                  onUnqueueQueuedMessage={handleUnqueueMessage}
+                  sendNextId={manager.sendNextId}
+                />
+              )}
               <div
                 className={`pointer-events-none absolute inset-x-0 bottom-0 z-[5] transition-opacity duration-200 ${isIsland ? "h-24" : "h-28"}`}
                 style={{
@@ -1484,48 +1490,50 @@ export function AppLayout() {
                 }}
               />
               <div data-chat-composer className="pointer-events-none absolute inset-x-0 bottom-0 z-10">
-                <BottomComposer
-                  pendingPermission={manager.pendingPermission}
-                  onRespondPermission={manager.respondPermission}
-                  onSend={wrappedHandleSend}
-                  onClear={handleComposerClear}
-                  onStop={handleStop}
-                  isProcessing={manager.isProcessing}
-                  queuedCount={manager.queuedCount}
-                  model={activePaneCtrl?.paneModel ?? settings.model}
-                  claudeEffort={activePaneCtrl?.paneClaudeEffort ?? settings.claudeEffort}
-                  planMode={activePaneCtrl?.panePlanMode ?? settings.planMode}
-                  permissionMode={activePaneCtrl?.panePermissionMode ?? (manager.sessionInfo?.permissionMode ?? settings.permissionMode)}
-                  onModelChange={activePaneCtrl?.handlePaneModelChange ?? handleModelChange}
-                  onClaudeModelEffortChange={activePaneCtrl?.handlePaneClaudeModelEffortChange ?? handleClaudeModelEffortChange}
-                  onPlanModeChange={activePaneCtrl?.handlePanePlanModeChange ?? handlePlanModeChange}
-                  onPermissionModeChange={activePaneCtrl?.handlePanePermissionModeChange ?? handlePermissionModeChange}
-                  projectPath={activeProjectPath}
-                  contextUsage={manager.contextUsage}
-                  isCompacting={manager.isCompacting}
-                  onCompact={manager.compact}
-                  agents={agents}
-                  selectedAgent={activePaneCtrl?.selectedPaneAgent ?? selectedAgent}
-                  onAgentChange={activePaneCtrl?.handlePaneAgentChange ?? handleAgentChange}
-                  slashCommands={activePaneCtrl?.paneSlashCommands ?? manager.slashCommands}
-                  acpConfigOptions={activePaneCtrl?.paneAcpConfigOptions ?? manager.acpConfigOptions}
-                  acpConfigOptionsLoading={activePaneCtrl?.paneAcpConfigOptionsLoading ?? manager.acpConfigOptionsLoading}
-                  onACPConfigChange={activePaneCtrl?.handlePaneAcpConfigChange ?? manager.setACPConfig}
-                  acpPermissionBehavior={settings.acpPermissionBehavior}
-                  onAcpPermissionBehaviorChange={settings.setAcpPermissionBehavior}
-                  supportedModels={activePaneCtrl?.paneSupportedModels ?? manager.supportedModels}
-                  codexModelsLoadingMessage={activePaneCtrl?.paneCodexModelsLoadingMessage ?? manager.codexModelsLoadingMessage}
-                  codexEffort={activePaneCtrl?.paneCodexEffort ?? manager.codexEffort}
-                  onCodexEffortChange={activePaneCtrl?.handlePaneCodexEffortChange ?? manager.setCodexEffort}
-                  codexModelData={manager.codexRawModels}
-                  grabbedElements={grabbedElements}
-                  onRemoveGrabbedElement={handleRemoveGrabbedElement}
-                  lockedEngine={lockedEngine}
-                  lockedAgentId={lockedAgentId}
-                  selectedWorktreePath={activeSpaceTerminalCwd}
-                  onSelectWorktree={handleAgentWorktreeChange}
-                  isEmptySession={manager.messages.length === 0}
-                />
+                {false && (
+                  <BottomComposer
+                    pendingPermission={manager.pendingPermission}
+                    onRespondPermission={manager.respondPermission}
+                    onSend={wrappedHandleSend}
+                    onClear={handleComposerClear}
+                    onStop={handleStop}
+                    isProcessing={manager.isProcessing}
+                    queuedCount={manager.queuedCount}
+                    model={activePaneCtrl?.paneModel ?? settings.model}
+                    claudeEffort={activePaneCtrl?.paneClaudeEffort ?? settings.claudeEffort}
+                    planMode={activePaneCtrl?.panePlanMode ?? settings.planMode}
+                    permissionMode={activePaneCtrl?.panePermissionMode ?? (manager.sessionInfo?.permissionMode ?? settings.permissionMode)}
+                    onModelChange={activePaneCtrl?.handlePaneModelChange ?? handleModelChange}
+                    onClaudeModelEffortChange={activePaneCtrl?.handlePaneClaudeModelEffortChange ?? handleClaudeModelEffortChange}
+                    onPlanModeChange={activePaneCtrl?.handlePanePlanModeChange ?? handlePlanModeChange}
+                    onPermissionModeChange={activePaneCtrl?.handlePanePermissionModeChange ?? handlePermissionModeChange}
+                    projectPath={activeProjectPath}
+                    contextUsage={manager.contextUsage}
+                    isCompacting={manager.isCompacting}
+                    onCompact={manager.compact}
+                    agents={agents}
+                    selectedAgent={activePaneCtrl?.selectedPaneAgent ?? selectedAgent}
+                    onAgentChange={activePaneCtrl?.handlePaneAgentChange ?? handleAgentChange}
+                    slashCommands={activePaneCtrl?.paneSlashCommands ?? manager.slashCommands}
+                    acpConfigOptions={activePaneCtrl?.paneAcpConfigOptions ?? manager.acpConfigOptions}
+                    acpConfigOptionsLoading={activePaneCtrl?.paneAcpConfigOptionsLoading ?? manager.acpConfigOptionsLoading}
+                    onACPConfigChange={activePaneCtrl?.handlePaneAcpConfigChange ?? manager.setACPConfig}
+                    acpPermissionBehavior={settings.acpPermissionBehavior}
+                    onAcpPermissionBehaviorChange={settings.setAcpPermissionBehavior}
+                    supportedModels={activePaneCtrl?.paneSupportedModels ?? manager.supportedModels}
+                    codexModelsLoadingMessage={activePaneCtrl?.paneCodexModelsLoadingMessage ?? manager.codexModelsLoadingMessage}
+                    codexEffort={activePaneCtrl?.paneCodexEffort ?? manager.codexEffort}
+                    onCodexEffortChange={activePaneCtrl?.handlePaneCodexEffortChange ?? manager.setCodexEffort}
+                    codexModelData={manager.codexRawModels}
+                    grabbedElements={grabbedElements}
+                    onRemoveGrabbedElement={handleRemoveGrabbedElement}
+                    lockedEngine={lockedEngine}
+                    lockedAgentId={lockedAgentId}
+                    selectedWorktreePath={activeSpaceTerminalCwd}
+                    onSelectWorktree={handleAgentWorktreeChange}
+                    isEmptySession={manager.messages.length === 0}
+                  />
+                )}
               </div>
               </>
             ) : (
