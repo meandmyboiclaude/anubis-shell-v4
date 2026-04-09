@@ -16,8 +16,30 @@ export type { Query as QueryHandle };
 
 export async function getSDK(): Promise<SDKQueryFn> {
   if (!_sdkQuery) {
+    // Phase 4.1: route through the bridge shim by default. Set
+    // ANUBIS_USE_SHIM="0" in the environment to rollback to the real
+    // SDK — useful when diagnosing shim-specific regressions or when
+    // the bridge is unavailable. Whichever path resolves on the first
+    // call wins for the rest of this process (the cache never flips).
+    const useShim = process.env.ANUBIS_USE_SHIM !== "0";
+    if (useShim) {
+      try {
+        const shim = await import("./sdk-bridge-shim");
+        log(
+          "SDK_ROUTE",
+          `using bridge shim (ANUBIS_USE_SHIM=${process.env.ANUBIS_USE_SHIM ?? "default"})`,
+        );
+        _sdkQuery = shim.query as unknown as SDKQueryFn;
+        return _sdkQuery;
+      } catch (err) {
+        const msg = reportError("SDK_SHIM_IMPORT_ERR", err);
+        throw new Error(`Failed to load sdk-bridge-shim: ${msg}`);
+      }
+    }
+
     try {
       const sdk = await import("@anthropic-ai/claude-agent-sdk");
+      log("SDK_ROUTE", "using real SDK (ANUBIS_USE_SHIM=0)");
       _sdkQuery = sdk.query;
     } catch (err) {
       const msg = reportError("SDK_IMPORT_ERR", err);

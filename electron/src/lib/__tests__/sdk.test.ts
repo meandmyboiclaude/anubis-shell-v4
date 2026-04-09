@@ -1,5 +1,5 @@
 import path from "path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   mockApp,
@@ -126,5 +126,62 @@ describe("sdk path resolution", () => {
     expect(mod.clientAppEnv()).toEqual({
       CLAUDE_AGENT_SDK_CLIENT_APP: "Codex Desktop/0.16.0",
     });
+  });
+});
+
+describe("sdk routing via ANUBIS_USE_SHIM", () => {
+  const originalEnv = process.env.ANUBIS_USE_SHIM;
+
+  beforeEach(() => {
+    mockLog.mockReset();
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    if (originalEnv === undefined) {
+      delete process.env.ANUBIS_USE_SHIM;
+    } else {
+      process.env.ANUBIS_USE_SHIM = originalEnv;
+    }
+  });
+
+  it("getSDK() returns the shim query when ANUBIS_USE_SHIM is unset (default ON)", async () => {
+    delete process.env.ANUBIS_USE_SHIM;
+    const mod = await loadSdkModule();
+    const sdk = await mod.getSDK();
+    expect(typeof sdk).toBe("function");
+    // The shim logs "using bridge shim" to SDK_ROUTE on first resolve.
+    expect(mockLog).toHaveBeenCalledWith(
+      "SDK_ROUTE",
+      expect.stringContaining("using bridge shim"),
+    );
+  });
+
+  it('getSDK() returns the shim query when ANUBIS_USE_SHIM="1"', async () => {
+    process.env.ANUBIS_USE_SHIM = "1";
+    const mod = await loadSdkModule();
+    const sdk = await mod.getSDK();
+    expect(typeof sdk).toBe("function");
+    expect(mockLog).toHaveBeenCalledWith(
+      "SDK_ROUTE",
+      expect.stringContaining("using bridge shim"),
+    );
+  });
+
+  it('getSDK() returns the real SDK query when ANUBIS_USE_SHIM="0"', async () => {
+    process.env.ANUBIS_USE_SHIM = "0";
+    // Mock the real SDK module so we don't drag in the CC runtime.
+    const fakeQuery = vi.fn();
+    vi.doMock("@anthropic-ai/claude-agent-sdk", () => ({
+      query: fakeQuery,
+    }));
+    const mod = await loadSdkModule();
+    const sdk = await mod.getSDK();
+    expect(sdk).toBe(fakeQuery);
+    expect(mockLog).toHaveBeenCalledWith(
+      "SDK_ROUTE",
+      "using real SDK (ANUBIS_USE_SHIM=0)",
+    );
+    vi.doUnmock("@anthropic-ai/claude-agent-sdk");
   });
 });
